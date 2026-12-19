@@ -1,0 +1,103 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'Manrope', sans-serif;
+  color: #f6f5f2;
+  background: #070708;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: #070708;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: #ff7037;
+  color: #070708;
+}
+
+.hero-grid {
+  background-color: #09152d;
+  background-image:
+    radial-gradient(circle at 15% 16%, rgba(255, 255, 255, 0.72) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 74% 12%, rgba(255, 255, 255, 0.52) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 48% 34%, rgba(255, 255, 255, 0.56) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 90% 46%, rgba(255, 255, 255, 0.42) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 28% 63%, rgba(255, 255, 255, 0.35) 0 1px, transparent 1.5px),
+    radial-gradient(ellipse at 50% 15%, #173d72 0, #0b1d3a 34%, #080d1d 72%, #070708 100%);
+  background-size: 180px 180px, 240px 240px, 310px 310px, 270px 270px, 210px 210px, auto;
+}
+
+.hero-glow {
+  background: radial-gradient(ellipse, rgba(42, 108, 186, 0.3) 0%, rgba(14, 42, 82, 0.12) 40%, transparent 72%);
+  filter: blur(20px);
+}
+
+.reel-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.12), transparent 20%, transparent 80%, rgba(0, 0, 0, 0.22));
+}
+
+.filter-scroll {
+  scrollbar-width: none;
+}
+
+.filter-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.reel-card-enter {
+  animation: reel-card-in 420ms ease both;
+}
+
+@keyframes reel-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.font-display {
+  font-family: 'Manrope', sans-serif;
+}
+
+.font-mono {
+  font-family: 'DM Mono', monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
