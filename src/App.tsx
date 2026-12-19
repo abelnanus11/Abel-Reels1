@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowRight,
@@ -49,7 +49,7 @@ const testimonials: Testimonial[] = [
   },
 ];
 
-function ReelCard({ reel, onOpen }: { reel: Reel; onOpen: (reel: Reel) => void }) {
+function ReelCard({ reel, onOpen, animationDelay }: { reel: Reel; onOpen: (reel: Reel) => void; animationDelay: string }) {
   const [isPreviewing, setIsPreviewing] = useState(false);
   const thumbnailUrl = `https://img.youtube.com/vi/${reel.youtubeId}/hqdefault.jpg`;
   const previewUrl = `https://www.youtube.com/embed/${reel.youtubeId}?autoplay=1&mute=1&controls=0&loop=1&playlist=${reel.youtubeId}`;
@@ -63,14 +63,15 @@ function ReelCard({ reel, onOpen }: { reel: Reel; onOpen: (reel: Reel) => void }
   return (
     <article
       className="reel-card-enter group"
+      style={{ animationDelay }}
       onMouseEnter={startPreview}
       onMouseLeave={() => setIsPreviewing(false)}
     >
-      <div className="reel-frame relative aspect-[9/16] overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#121213] shadow-2xl transition duration-500 group-hover:-translate-y-2 group-hover:border-white/25 group-hover:shadow-[0_24px_70px_rgba(0,0,0,0.5)]">
+      <div className="reel-frame relative aspect-[9/16] overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#121213] shadow-2xl transition-transform duration-500 group-hover:-translate-y-2 group-hover:border-white/25 group-hover:shadow-[0_24px_70px_rgba(0,0,0,0.5)]">
         <img
           src={thumbnailUrl}
           alt={`${reel.title} thumbnail`}
-          className={`absolute inset-0 h-full w-full object-cover transition duration-500 ${isPreviewing ? 'scale-105 opacity-0' : 'scale-100 opacity-100'}`}
+          className={`absolute inset-0 h-full w-full object-cover transition-[transform,opacity] duration-500 ${isPreviewing ? 'scale-105 opacity-0' : 'scale-100 opacity-100'}`}
           loading="lazy"
         />
         {isPreviewing && (
@@ -114,13 +115,42 @@ function App() {
   const [activeCategory, setActiveCategory] = useState<'All' | ReelCategory>('All');
   const [activeReel, setActiveReel] = useState<Reel | null>(null);
   const [contactOpen, setContactOpen] = useState(false);
+  const [contactClosing, setContactClosing] = useState(false);
+  const [reelClosing, setReelClosing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [reelsVisible, setReelsVisible] = useState(false);
+  const reelsGridRef = useRef<HTMLDivElement | null>(null);
 
   const closeMenu = () => setMenuOpen(false);
   const openContact = () => {
     setCopied(false);
+    setContactClosing(false);
     setContactOpen(true);
   };
+  const closeContact = useCallback(() => {
+    if (contactClosing) {
+      return;
+    }
+    setContactClosing(true);
+    window.setTimeout(() => {
+      setContactOpen(false);
+      setContactClosing(false);
+    }, 180);
+  }, [contactClosing]);
+  const openReel = (reel: Reel) => {
+    setReelClosing(false);
+    setActiveReel(reel);
+  };
+  const closeReel = useCallback(() => {
+    if (reelClosing) {
+      return;
+    }
+    setReelClosing(true);
+    window.setTimeout(() => {
+      setActiveReel(null);
+      setReelClosing(false);
+    }, 180);
+  }, [reelClosing]);
   const filteredReels = activeCategory === 'All' ? reels : reels.filter((reel) => reel.category === activeCategory);
   const hasOpenOverlay = Boolean(activeReel || contactOpen);
 
@@ -150,6 +180,31 @@ function App() {
   };
 
   useEffect(() => {
+    const grid = reelsGridRef.current;
+    if (!grid || reelsVisible) {
+      return undefined;
+    }
+
+    if (typeof IntersectionObserver === 'undefined') {
+      setReelsVisible(true);
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setReelsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(grid);
+
+    return () => observer.disconnect();
+  }, [reelsVisible]);
+
+  useEffect(() => {
     if (!hasOpenOverlay) {
       return undefined;
     }
@@ -157,8 +212,12 @@ function App() {
     const previousOverflow = document.body.style.overflow;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setActiveReel(null);
-        setContactOpen(false);
+        if (activeReel) {
+          closeReel();
+        }
+        if (contactOpen) {
+          closeContact();
+        }
       }
     };
 
@@ -169,7 +228,7 @@ function App() {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [hasOpenOverlay]);
+  }, [activeReel, closeContact, closeReel, contactOpen, hasOpenOverlay]);
 
   return (
     <main className="min-h-screen overflow-hidden bg-ink text-white">
@@ -189,8 +248,8 @@ function App() {
           </div>
 
           <div className="hidden items-center gap-5 md:flex">
-            <button type="button" onClick={openContact} className="text-[12px] font-medium text-white/65 transition-colors hover:text-white">Let's talk</button>
-            <button type="button" onClick={openContact} className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white px-4 py-2.5 text-[12px] font-bold text-ink transition-all hover:border-flame hover:bg-flame">
+            <button type="button" onClick={openContact} className="button-lift text-[12px] font-medium text-white/65">Let's talk</button>
+            <button type="button" onClick={openContact} className="button-lift inline-flex items-center gap-2 rounded-full border border-white/15 bg-white px-4 py-2.5 text-[12px] font-bold text-ink">
               Hire me <ArrowUpRight size={14} />
             </button>
           </div>
@@ -212,7 +271,7 @@ function App() {
               <a href="#work" onClick={closeMenu} className="rounded-xl px-4 py-3 hover:bg-white/5 hover:text-white">Selected work</a>
               <a href="#process" onClick={closeMenu} className="rounded-xl px-4 py-3 hover:bg-white/5 hover:text-white">Process</a>
               <a href="#words" onClick={closeMenu} className="rounded-xl px-4 py-3 hover:bg-white/5 hover:text-white">Kind words</a>
-              <button type="button" onClick={() => { closeMenu(); openContact(); }} className="mt-2 inline-flex items-center justify-between rounded-xl bg-flame px-4 py-3 text-left font-bold text-ink">Hire me <ArrowUpRight size={16} /></button>
+              <button type="button" onClick={() => { closeMenu(); openContact(); }} className="button-press mt-2 inline-flex items-center justify-between rounded-xl bg-flame px-4 py-3 text-left font-bold text-ink">Hire me <ArrowUpRight size={16} /></button>
             </div>
           </div>
         )}
@@ -224,21 +283,21 @@ function App() {
         <div className="absolute inset-x-0 bottom-0 -z-10 h-56 bg-gradient-to-t from-ink to-transparent" />
         <div className="mx-auto max-w-[1240px]">
           <div className="max-w-[850px]">
-            <div className="mb-7 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.24em] text-flame sm:text-[11px]">
+            <div className="hero-reveal hero-reveal-1 mb-7 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.24em] text-flame sm:text-[11px]">
               <span className="h-px w-8 bg-flame" />
               Short-form editor & director
             </div>
-            <h1 className="font-display text-[clamp(3.8rem,12vw,9.6rem)] font-black leading-[0.82] tracking-[-0.08em] text-white">
+            <h1 className="hero-reveal hero-reveal-2 font-display text-[clamp(3.8rem,12vw,9.6rem)] font-black leading-[0.82] tracking-[-0.08em] text-white">
               Make them<br />
               <span className="text-white/35">stop.</span> <span className="text-flame">watch.</span>
             </h1>
             <div className="mt-9 flex flex-col justify-between gap-8 sm:flex-row sm:items-end">
-              <p className="max-w-[430px] text-[15px] leading-7 text-white/60 sm:text-[17px] sm:leading-8">
+              <p className="hero-reveal hero-reveal-3 max-w-[430px] text-[15px] leading-7 text-white/60 sm:text-[17px] sm:leading-8">
                 I turn sharp ideas into short-form films people pause, watch, and share.
               </p>
-              <a href="#work" className="group inline-flex w-fit items-center gap-3 text-[12px] font-bold uppercase tracking-[0.16em] text-white">
+              <a href="#work" className="hero-reveal hero-reveal-4 group inline-flex w-fit items-center gap-3 text-[12px] font-bold uppercase tracking-[0.16em] text-white">
                 See the work
-                <span className="grid h-10 w-10 place-items-center rounded-full border border-white/20 transition-all group-hover:border-flame group-hover:bg-flame group-hover:text-ink">
+                <span className="grid h-10 w-10 place-items-center rounded-full border border-white/20 transition-transform group-hover:-translate-y-0.5 group-hover:border-flame group-hover:bg-flame group-hover:text-ink">
                   <ArrowDown size={15} />
                 </span>
               </a>
@@ -273,10 +332,11 @@ function App() {
             <button
               type="button"
               onClick={() => setActiveCategory('All')}
-              className={`shrink-0 rounded-full border px-4 py-2.5 text-xs font-bold transition-all ${activeCategory === 'All' ? 'border-flame bg-flame text-ink' : 'border-white/10 bg-white/[0.04] text-white/55 hover:border-white/25 hover:text-white'}`}
+              className={`category-filter-button button-press relative isolate shrink-0 rounded-full border px-4 py-2.5 text-xs font-bold ${activeCategory === 'All' ? 'border-flame text-ink' : 'border-white/10 bg-white/[0.04] text-white/55 hover:border-white/25 hover:text-white'}`}
               aria-pressed={activeCategory === 'All'}
             >
-              All <span className="ml-1 text-[10px] opacity-60">{reels.length}</span>
+              <span className={`category-filter-indicator ${activeCategory === 'All' ? 'is-active' : ''}`} />
+              <span className="relative z-10">All <span className="ml-1 text-[10px] opacity-60">{reels.length}</span></span>
             </button>
             {reelCategories.map((category) => {
               const categoryCount = reels.filter((reel) => reel.category === category).length;
@@ -285,17 +345,18 @@ function App() {
                   key={category}
                   type="button"
                   onClick={() => setActiveCategory(category)}
-                  className={`shrink-0 rounded-full border px-4 py-2.5 text-xs font-bold transition-all ${activeCategory === category ? 'border-flame bg-flame text-ink' : 'border-white/10 bg-white/[0.04] text-white/55 hover:border-white/25 hover:text-white'}`}
+                  className={`category-filter-button button-press relative isolate shrink-0 rounded-full border px-4 py-2.5 text-xs font-bold ${activeCategory === category ? 'border-flame text-ink' : 'border-white/10 bg-white/[0.04] text-white/55 hover:border-white/25 hover:text-white'}`}
                   aria-pressed={activeCategory === category}
                 >
-                  {category} <span className="ml-1 text-[10px] opacity-60">{categoryCount}</span>
+                  <span className={`category-filter-indicator ${activeCategory === category ? 'is-active' : ''}`} />
+                  <span className="relative z-10">{category} <span className="ml-1 text-[10px] opacity-60">{categoryCount}</span></span>
                 </button>
               );
             })}
           </div>
 
-          <div className="grid grid-cols-1 gap-x-5 gap-y-12 md:grid-cols-3 md:gap-y-16" key={activeCategory}>
-            {filteredReels.map((reel) => <ReelCard key={reel.id} reel={reel} onOpen={setActiveReel} />)}
+          <div ref={reelsGridRef} className={`grid grid-cols-1 gap-x-5 gap-y-12 md:grid-cols-3 md:gap-y-16 ${reelsVisible ? 'reels-grid-visible' : ''}`} key={activeCategory}>
+            {filteredReels.map((reel, index) => <ReelCard key={reel.id} reel={reel} animationDelay={`${index * 60}ms`} onOpen={openReel} />)}
           </div>
         </div>
       </section>
@@ -329,8 +390,8 @@ function App() {
             <div className="hidden items-center gap-2 text-xs text-white/35 sm:flex"><Sparkles size={14} className="text-flame" /> No anonymous testimonials here.</div>
           </div>
           <div className="grid gap-4 lg:grid-cols-3">
-            {testimonials.map((testimonial) => (
-              <figure key={testimonial.name} className="flex min-h-[290px] flex-col justify-between rounded-[1.35rem] border border-white/10 bg-[#101011] p-6 transition-colors hover:border-white/20 sm:p-8">
+            {testimonials.map((testimonial, index) => (
+              <figure key={testimonial.name} style={{ animationDelay: `${index * 80}ms` }} className="reveal-card flex min-h-[290px] flex-col justify-between rounded-[1.35rem] border border-white/10 bg-[#101011] p-6 transition-transform hover:-translate-y-1 sm:p-8">
                 <div>
                   <div className="mb-8 flex gap-1 text-flame" aria-label="5 star rating">
                     {Array.from({ length: 5 }).map((_, index) => <Star key={index} size={13} fill="currentColor" strokeWidth={1.5} />)}
@@ -348,7 +409,7 @@ function App() {
       </section>
 
       <section className="px-5 pb-8 pt-4 sm:px-8 lg:px-12">
-        <div className="mx-auto max-w-[1240px] overflow-hidden rounded-[1.6rem] bg-flame px-6 py-14 text-ink sm:px-12 sm:py-20 lg:px-20">
+        <div className="reveal-card mx-auto max-w-[1240px] overflow-hidden rounded-[1.6rem] bg-flame px-6 py-14 text-ink sm:px-12 sm:py-20 lg:px-20">
           <div className="relative z-10 flex flex-col justify-between gap-10 sm:flex-row sm:items-end">
             <div>
               <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.24em] text-ink/60">04 / Your turn</p>
@@ -372,7 +433,7 @@ function App() {
             <div>
               <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.24em] text-flame">Start a conversation</p>
               <h2 className="font-display text-2xl font-bold tracking-[-0.04em] text-white">Have a good idea?</h2>
-              <button type="button" onClick={openContact} className="mt-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-white/60 transition-colors hover:text-white">
+              <button type="button" onClick={openContact} className="button-lift mt-4 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-white/60">
                 Get in touch <ArrowUpRight size={14} className="text-flame" />
               </button>
             </div>
@@ -404,20 +465,20 @@ function App() {
 
       {contactOpen && (
         <div
-          className="fixed inset-0 z-[110] grid place-items-center bg-black/80 p-5 backdrop-blur-md"
+          className={`modal-overlay fixed inset-0 z-[110] grid place-items-center bg-black/80 p-5 backdrop-blur-md ${contactClosing ? 'modal-overlay-closing' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label="Contact Abel Reels"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
-              setContactOpen(false);
+              closeContact();
             }
           }}
         >
-          <div className="relative w-full max-w-md rounded-[1.5rem] border border-white/15 bg-[#111112] p-6 shadow-[0_24px_100px_rgba(0,0,0,0.7)] sm:p-8">
+          <div className={`modal-panel relative w-full max-w-md rounded-[1.5rem] border border-white/15 bg-[#111112] p-6 shadow-[0_24px_100px_rgba(0,0,0,0.7)] sm:p-8 ${contactClosing ? 'modal-panel-closing' : ''}`}>
             <button
               type="button"
-              onClick={() => setContactOpen(false)}
+              onClick={closeContact}
               className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full border border-white/15 text-white/60 transition-colors hover:border-flame hover:bg-flame hover:text-ink"
               aria-label="Close contact options"
             >
@@ -446,20 +507,20 @@ function App() {
 
       {activeReel && (
         <div
-          className="fixed inset-0 z-[100] grid place-items-center bg-black/85 p-5 backdrop-blur-md"
+          className={`modal-overlay fixed inset-0 z-[100] grid place-items-center bg-black/85 p-5 backdrop-blur-md ${reelClosing ? 'modal-overlay-closing' : ''}`}
           role="dialog"
           aria-modal="true"
           aria-label={`${activeReel.title} video`}
           onClick={(event) => {
             if (event.target === event.currentTarget) {
-              setActiveReel(null);
+              closeReel();
             }
           }}
         >
-          <div className="relative w-[min(88vw,420px)]">
+          <div className={`modal-panel relative w-[min(88vw,420px)] ${reelClosing ? 'modal-panel-closing' : ''}`}>
             <button
               type="button"
-              onClick={() => setActiveReel(null)}
+              onClick={closeReel}
               className="absolute -right-2 -top-12 grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:border-flame hover:bg-flame hover:text-ink sm:-right-12 sm:top-0"
               aria-label="Close video"
             >
